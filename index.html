@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>COLHEDORA F2 PRO - GPS Fix</title>
+    <style>
+        body {
+            background: #1a472a;
+            font-family: Arial;
+            padding: 20px;
+            color: white;
+            text-align: center;
+        }
+        .card {
+            background: #0a2a1a;
+            border-radius: 10px;
+            padding: 15px;
+            margin: 10px 0;
+            border: 1px solid #ffd700;
+        }
+        .timer {
+            font-size: 50px;
+            font-family: monospace;
+            color: #ffd700;
+            margin: 10px;
+        }
+        button {
+            padding: 15px 25px;
+            margin: 5px;
+            font-size: 16px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .btn-verde { background: #00c853; color: white; }
+        .btn-vermelho { background: #d50000; color: white; }
+        .btn-laranja { background: #ff9800; color: white; }
+        .btn-azul { background: #2196f3; color: white; }
+        .flex {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .velocimetro {
+            font-size: 50px;
+            font-weight: bold;
+            color: #ffd700;
+        }
+        input {
+            padding: 10px;
+            font-size: 18px;
+            text-align: center;
+            width: 120px;
+            border-radius: 8px;
+            border: none;
+        }
+        .item {
+            background: #0a3a1a;
+            padding: 8px;
+            margin: 5px 0;
+            border-radius: 5px;
+            text-align: left;
+        }
+        .status {
+            background: #0a2a1a;
+            padding: 10px;
+            border-radius: 10px;
+            margin: 10px 0;
+        }
+        .progress-bar {
+            background: #333;
+            border-radius: 10px;
+            height: 20px;
+            margin-top: 10px;
+        }
+        .progress-fill {
+            background: #ffd700;
+            height: 100%;
+            border-radius: 10px;
+            width: 0%;
+        }
+        .lista {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .gps-status {
+            font-size: 12px;
+            padding: 6px 12px;
+            border-radius: 25px;
+            display: inline-block;
+            margin: 8px 0;
+            font-weight: bold;
+        }
+        .gps-ok { background: #00c853; color: white; }
+        .gps-buscando { background: #ff9800; color: #1a472a; animation: pisca 1s infinite; }
+        .gps-erro { background: #d50000; color: white; }
+        .gps-off { background: #555; color: white; }
+        @keyframes pisca {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .btn-pequeno {
+            padding: 8px 15px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+
+<h1>🌾 COLHEDORA F2 PRO</h1>
+
+<!-- Metas -->
+<div class="card">
+    <h3>METAS</h3>
+    <div class="flex">
+        <div>⏱️ 15 min/carga</div>
+        <div>🚜 4 cargas/hora</div>
+        <div>📦 23/turno</div>
+    </div>
+</div>
+
+<!-- Horímetro -->
+<div class="card">
+    <h3>HORÍMETRO</h3>
+    <div class="flex">
+        <div><div>INICIAL</div><input type="number" id="horIni" value="1000" step="0.1"></div>
+        <div><div>FINAL</div><input type="number" id="horFin" value="1008.5" step="0.1"></div>
+    </div>
+</div>
+
+<!-- Velocímetro com GPS -->
+<div class="card">
+    <h3>VELOCÍMETRO</h3>
+    <div class="velocimetro" id="velocimetro">8.0</div>
+    <div>km/h</div>
+    <div id="gpsStatus" class="gps-status gps-off">📡 GPS: DESLIGADO</div>
+    <div class="flex" style="margin-top:10px">
+        <button id="btnMenos" style="background:#333; padding:10px 20px;">-</button>
+        <button id="btnMais" style="background:#333; padding:10px 20px;">+</button>
+        <button id="btnZero" style="background:#ff9800; padding:10px 20px;">0</button>
+        <button id="btnAtivarGPS" style="background:#2196f3; padding:10px 20px;">🛰️ ATIVAR GPS</button>
+    </div>
+    <div style="font-size:11px; margin-top:8px; color:#aaa;">
+        💡 Dica: Clique em ATIVAR GPS e depois em PERMITIR quando o navegador pedir
+    </div>
+</div>
+
+<!-- Timer -->
+<div class="card">
+    <div>TEMPO DA CARGA</div>
+    <div class="timer" id="timer">00:00:00</div>
+    <div id="alerta" style="color:#ff4444; display:none;">⚠️ PASSOU DOS 15 MINUTOS!</div>
+</div>
+
+<!-- Botões -->
+<div class="flex">
+    <button class="btn-verde" id="btnIniciar">INICIAR CARGA</button>
+    <button class="btn-vermelho" id="btnFinalizar">FINALIZAR</button>
+</div>
+<div class="flex">
+    <button class="btn-laranja" id="btnRelatorio">RELATÓRIO</button>
+    <button class="btn-azul" id="btnTurno">FIM DO TURNO</button>
+</div>
+
+<!-- Status -->
+<div class="status" id="status">✅ Sistema pronto</div>
+
+<!-- Estatísticas -->
+<div class="card">
+    <div class="flex">
+        <div>CARGAS: <strong id="totalCargas">0</strong></div>
+        <div>MÉDIA: <strong id="tempoMedio">00:00</strong></div>
+        <div>META: <strong id="metaTurno">0/23</strong></div>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progresso"></div></div>
+</div>
+
+<!-- Histórico -->
+<div class="card">
+    <h3>HISTÓRICO</h3>
+    <div class="lista" id="historico"></div>
+    <button id="btnLimpar" style="background:#555; margin-top:10px;">LIMPAR</button>
+</div>
+
+<script>
+// ========== VARIÁVEIS ==========
+let velocidade = 8.0;
+let emCarga = false;
+let inicio = null;
+let timerId = null;
+let cargas = [];
+let turnoFinalizado = false;
+let toneladas = 0;
+
+// Variáveis do GPS
+let gpsAtivo = false;
+let watchIdGPS = null;
+
+// ========== FUNÇÕES BÁSICAS ==========
+function msg(txt) {
+    document.getElementById('status').innerHTML = txt;
+    setTimeout(() => {
+        if(!emCarga) document.getElementById('status').innerHTML = '✅ Sistema pronto';
+    }, 2000);
+}
+
+function formatar(seg) {
+    let h = Math.floor(seg/3600);
+    let m = Math.floor((seg%3600)/60);
+    let s = seg%60;
+    return (h<10?'0'+h:h)+':'+(m<10?'0'+m:m)+':'+(s<10?'0'+s:s);
+}
+
+function formatarMin(seg) {
+    let m = Math.floor(seg/60);
+    let s = seg%60;
+    return (m<10?'0'+m:m)+':'+(s<10?'0'+s:s);
+}
+
+function atualizarTimer() {
+    if(!emCarga || !inicio) return;
+    let diff = Math.floor((new Date() - inicio)/1000);
+    document.getElementById('timer').innerText = formatar(diff);
+    if(diff > 900) {
+        document.getElementById('alerta').style.display = 'block';
+    } else {
+        document.getElementById('alerta').style.display = 'none';
+    }
+}
+
+function atualizarTela() {
+    document.getElementById('totalCargas').innerText = cargas.length;
+    document.getElementById('metaTurno').innerText = cargas.length+'/23';
+    let pct = (cargas.length/23)*100;
+    document.getElementById('progresso').style.width = Math.min(pct,100)+'%';
+    
+    if(cargas.length > 0) {
+        let soma = 0;
+        for(let c of cargas) soma += c.duracao;
+        let media = Math.floor(soma/cargas.length);
+        document.getElementById('tempoMedio').innerText = formatarMin(media);
+    }
+    
+    let html = '';
+    if(cargas.length === 0) {
+        html = '<div class="item">Nenhuma carga</div>';
+    } else {
+        for(let i=cargas.length-1; i>=0; i--) {
+            let c = cargas[i];
+            let gpsIcon = c.gpsUsado ? '🛰️' : '👆';
+            html += `<div class="item">🌾 Carga ${c.id} | ⏱ ${c.duracaoStr} | 🚜 ${c.velocidade.toFixed(1)} km/h ${gpsIcon} | ${c.hora}</div>`;
+        }
+    }
+    document.getElementById('historico').innerHTML = html;
+}
+
+// ========== VELOCIDADE MANUAL ==========
+function maisVel() { 
+    velocidade = Math.min(velocidade+0.5, 25); 
+    document.getElementById('velocimetro').innerText = velocidade.toFixed(1); 
+    msg(`Velocidade: ${velocidade.toFixed(1)} km/h`); 
+}
+
+function menosVel() { 
+    velocidade = Math.max(velocidade-0.5, 0); 
+    document.getElementById('velocimetro').innerText = velocidade.toFixed(1); 
+    msg(`Velocidade: ${velocidade.toFixed(1)} km/h`); 
+}
+
+function zeroVel() { 
+    velocidade = 0; 
+    document.getElementById('velocimetro').innerText = velocidade.toFixed(1); 
+    msg(`Velocidade zerada`); 
+}
+
+// ========== GPS AUTOMÁTICO ==========
+function ativarGPS() {
+    // Se já está ativo, desativa
+    if(gpsAtivo) {
+        if(watchIdGPS !== null) {
+            navigator.geolocation.clearWatch(watchIdGPS);
+            watchIdGPS = null;
+        }
+        gpsAtivo = false;
+        document.getElementById('gpsStatus').className = 'gps-status gps-off';
+        document.getElementById('gpsStatus').innerHTML = '📡 GPS: DESLIGADO';
+        msg('📡 GPS desativado - modo manual');
+        return;
+    }
+    
+    // Ativar GPS
+    document.getElementById('gpsStatus').className = 'gps-status gps-buscando';
+    document.getElementById('gpsStatus').innerHTML = '🛰️ SOLICITANDO PERMISSÃO...';
+    
+    if (!navigator.geolocation) {
+        document.getElementById('gpsStatus').className = 'gps-status gps-erro';
+        document.getElementById('gpsStatus').innerHTML = '❌ GPS NÃO SUPORTADO';
+        msg('❌ Seu navegador não suporta GPS');
+        return;
+    }
+    
+    // Primeiro, tenta obter uma posição única para pedir permissão
+    navigator.geolocation.getCurrentPosition(
+        function(posicao) {
+            // Permissão concedida! Agora inicia o monitoramento
+            iniciarMonitoramentoGPS();
+        },
+        function(erro) {
+            // Permissão negada ou erro
+            console.log('Erro ao obter permissão:', erro);
+            let msgErro = '';
+            switch(erro.code) {
+                case erro.PERMISSION_DENIED:
+                    msgErro = '❌ PERMISSÃO NEGADA - Clique no cadeado 🔒 e permita localização';
+                    break;
+                case erro.POSITION_UNAVAILABLE:
+                    msgErro = '❌ SINAL INDISPONÍVEL - Ligue o GPS do celular';
+                    break;
+                case erro.TIMEOUT:
+                    msgErro = '⏳ TEMPO ESGOTADO - Tente novamente';
+                    break;
+                default:
+                    msgErro = '❌ ERRO DESCONHECIDO';
+            }
+            document.getElementById('gpsStatus').className = 'gps-status gps-erro';
+            document.getElementById('gpsStatus').innerHTML = msgErro;
+            msg('⚠️ ' + msgErro);
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+    );
+}
+
+function iniciarMonitoramentoGPS() {
+    const options = {
+        enableHighAccuracy: true,
+        timeout: 5000,
+        maximumAge: 0
+    };
+    
+    watchIdGPS = navigator.geolocation.watchPosition(
+        function(posicao) {
+            gpsAtivo = true;
+            document.getElementById('gpsStatus').className = 'gps-status gps-ok';
+            document.getElementById('gpsStatus').innerHTML = '✅ GPS CONECTADO! Velocidade automática';
+            
+            const velocidadeGPS = posicao.coords.speed;
+            if (velocidadeGPS !== null && velocidadeGPS !== undefined && velocidadeGPS >= 0) {
+                let novaVel = velocidadeGPS * 3.6;
+                if (novaVel >= 0 && novaVel < 80) {
+                    velocidade = novaVel;
+                    document.getElementById('velocimetro').innerText = velocidade.toFixed(1);
+                    if(emCarga) {
+                        // Mostra no status sem atrapalhar
+                        document.getElementById('status').innerHTML = `🌾 Colhendo | Velocidade GPS: ${velocidade.toFixed(1)} km/h`;
+                    }
+                }
+            }
+            
+            // Mostra info da precisão
+            let precisao = posicao.coords.accuracy;
+            if(precisao < 20) {
+                document.getElementById('gpsStatus').innerHTML = `✅ GPS CONECTADO! (Precisão: ${precisao.toFixed(0)}m)`;
+            }
+        },
+        function(erro) {
+            console.log('Erro no monitoramento GPS:', erro);
+            // Não desativa o GPS automaticamente, apenas mostra o erro
+            document.getElementById('gpsStatus').className = 'gps-status gps-erro';
+            document.getElementById('gpsStatus').innerHTML = '⚠️ SINAL FRACO - Tente sair para área aberta';
+        },
+        options
+    );
+}
+
+// ========== INICIAR CARGA ==========
+function iniciar() {
+    if(emCarga) { msg("⚠️ Já tem carga em andamento!"); return; }
+    if(turnoFinalizado) { msg("⚠️ Turno finalizado!"); return; }
+    
+    emCarga = true;
+    inicio = new Date();
+    if(timerId) clearInterval(timerId);
+    timerId = setInterval(atualizarTimer, 1000);
+    let fonte = gpsAtivo ? "GPS" : "Manual";
+    msg(`🌾 CARGA INICIADA! Velocidade: ${velocidade.toFixed(1)} km/h (${fonte})`);
+}
+
+// ========== FINALIZAR CARGA ==========
+function finalizar() {
+    if(!emCarga) { msg("❌ Nenhuma carga em andamento!"); return; }
+    
+    let fim = new Date();
+    let duracao = Math.floor((fim - inicio)/1000);
+    if(duracao < 1) { msg("Tempo muito curto!"); emCarga=false; if(timerId)clearInterval(timerId); timerId=null; document.getElementById('timer').innerText="00:00:00"; return; }
+    
+    cargas.push({
+        id: cargas.length+1,
+        duracao: duracao,
+        duracaoStr: formatarMin(duracao),
+        velocidade: velocidade,
+        gpsUsado: gpsAtivo,
+        hora: fim.toLocaleTimeString()
+    });
+    
+    emCarga = false;
+    if(timerId) clearInterval(timerId);
+    timerId = null;
+    document.getElementById('timer').innerText = "00:00:00";
+    atualizarTela();
+    let fonte = gpsAtivo ? "🛰️ GPS" : "👆 Manual";
+    msg(`✅ CARGA #${cargas.length} finalizada! Duração: ${formatarMin(duracao)} (${fonte})`);
+}
+
+// ========== RELATÓRIO ==========
+function relatorio() {
+    let horIni = parseFloat(document.getElementById('horIni').value) || 0;
+    let horFin = parseFloat(document.getElementById('horFin').value) || 0;
+    let horasTrab = horFin - horIni;
+    
+    let txt = "";
+    txt += "═══════════════════════════════════════\n";
+    txt += "    🌾 RELATÓRIO COLHEDORA F2 PRO\n";
+    txt += `    📅 ${new Date().toLocaleString()}\n`;
+    txt += "═══════════════════════════════════════\n\n";
+    
+    txt += "【 DADOS DO TURNO 】\n";
+    txt += `Horímetro Inicial: ${horIni.toFixed(1)} h\n`;
+    txt += `Horímetro Final: ${horFin.toFixed(1)} h\n`;
+    txt += `Horas trabalhadas: ${horasTrab.toFixed(2)} h\n\n`;
+    
+    if(toneladas > 0 && horasTrab > 0) {
+        let prod = toneladas / horasTrab;
+        txt += "【 PRODUTIVIDADE 】\n";
+        txt += `Toneladas: ${toneladas.toFixed(1)} t\n`;
+        txt += `Produtividade: ${prod.toFixed(2)} t/h\n`;
+        txt += `Meta referência: 60 t/h\n\n`;
+    }
+    
+    txt += "【 ESTATÍSTICAS 】\n";
+    if(cargas.length === 0) {
+        txt += "Nenhuma carga registrada\n";
+    } else {
+        let soma = 0;
+        for(let c of cargas) soma += c.duracao;
+        let media = Math.floor(soma/cargas.length);
+        txt += `Total de cargas: ${cargas.length}\n`;
+        txt += `Tempo médio: ${formatarMin(media)}\n`;
+        txt += `Tempo total: ${formatar(soma)}\n\n`;
+        
+        txt += "【 DETALHAMENTO 】\n";
+        for(let i=0; i<cargas.length; i++) {
+            let c = cargas[i];
+            let fonte = c.gpsUsado ? "GPS" : "Manual";
+            txt += `${i+1}. ${c.duracaoStr} - ${c.velocidade.toFixed(1)} km/h (${fonte})\n`;
+        }
+        txt += "\n";
+    }
+    
+    txt += "【 RESULTADO 】\n";
+    if(cargas.length >= 23) {
+        txt += "🎉 PARABÉNS COLABORADOR! 🎉\n";
+        txt += "🌾 META DAS 23 CARGAS BATIDA! 🌾\n";
+        txt += "😎 VAI DESCANSAR QUE AMANHÃ TEM MAIS! kkkkkk\n";
+    } else {
+        txt += `⚠️ Meta de 23 cargas: ${cargas.length} realizadas\n`;
+        txt += `💪 Faltaram ${23-cargas.length} carga(s)\n`;
+    }
+    
+    alert(txt);
+    try { navigator.clipboard.writeText(txt); } catch(e) {}
+}
+
+// ========== FIM DO TURNO ==========
+function fimTurno() {
+    if(cargas.length === 0) { alert("Nenhuma carga registrada!"); return; }
+    
+    let ton = prompt("📦 Toneladas produzidas:", "500");
+    if(!ton) return;
+    ton = parseFloat(ton);
+    if(isNaN(ton) || ton<=0) { alert("Valor inválido!"); return; }
+    
+    let horIni = parseFloat(document.getElementById('horIni').value);
+    let horFin = parseFloat(document.getElementById('horFin').value);
+    if(horFin <= horIni) { alert("Horímetro final deve ser maior que inicial!"); return; }
+    
+    toneladas = ton;
+    let horas = horFin - horIni;
+    let prod = ton / horas;
+    turnoFinalizado = true;
+    
+    let msgTurno = `🏁 TURNO FINALIZADO!\n\n`;
+    msgTurno += `Horas trabalhadas: ${horas.toFixed(2)} h\n`;
+    msgTurno += `Toneladas: ${ton.toFixed(1)} t\n`;
+    msgTurno += `Produtividade: ${prod.toFixed(2)} t/h\n\n`;
+    
+    if(cargas.length >= 23) {
+        msgTurno += `🎉 PARABÉNS! META BATIDA!\n😎 Vai descansar que amanhã tem mais! kkkkkk\n`;
+        
+        let div = document.createElement('div');
+        div.style.cssText = 'background:#ffd700; color:#1a472a; padding:15px; border-radius:10px; margin:10px 0; text-align:center; font-weight:bold;';
+        div.innerHTML = '🎉🏆 PARABÉNS COLABORADOR! META BATIDA! 🏆🎉<br>😎 VAI DESCANSAR QUE AMANHÃ TEM MAIS! kkkkkk 😎';
+        document.body.insertBefore(div, document.querySelector('.card'));
+        setTimeout(() => div.remove(), 8000);
+    } else {
+        msgTurno += `⚠️ Meta de 23 cargas: ${cargas.length} realizadas\n`;
+    }
+    
+    alert(msgTurno);
+}
+
+function limpar() {
+    if(cargas.length === 0) return;
+    if(confirm("Limpar todas as cargas?")) {
+        cargas = [];
+        atualizarTela();
+        msg("Histórico limpo!");
+    }
+}
+
+// ========== CONFIGURAR BOTÕES ==========
+document.getElementById('btnIniciar').onclick = iniciar;
+document.getElementById('btnFinalizar').onclick = finalizar;
+document.getElementById('btnRelatorio').onclick = relatorio;
+document.getElementById('btnTurno').onclick = fimTurno;
+document.getElementById('btnLimpar').onclick = limpar;
+document.getElementById('btnMais').onclick = maisVel;
+document.getElementById('btnMenos').onclick = menosVel;
+document.getElementById('btnZero').onclick = zeroVel;
+document.getElementById('btnAtivarGPS').onclick = ativarGPS;
+
+// ========== INICIALIZAR ==========
+document.getElementById('velocimetro').innerText = velocidade.toFixed(1);
+msg("✅ Sistema pronto! Clique em ATIVAR GPS e depois em PERMITIR");
+
+console.log("App iniciado com sucesso!");
+</script>
+
+</body>
+</html>
